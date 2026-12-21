@@ -10,6 +10,14 @@ import { UsersModule } from '../src/users/users.module.js';
 describe('User registration (e2e)', () => {
   let app: INestApplication<App>;
   const registeredEmails = new Set<string>();
+  const userId = '665f1a2b3c4d5e6f7890abcd';
+  const storedUser = {
+    _id: { toString: () => userId },
+    name: 'Arpit Dahal',
+    email: 'arpit@example.com',
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
   const userModel = {
     exists: vi.fn(async ({ email }: { email: string }) =>
       registeredEmails.has(email) ? { _id: 'existing-user' } : null,
@@ -23,12 +31,28 @@ describe('User registration (e2e)', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       };
     }),
+    find: vi.fn(() => ({
+      exec: vi.fn(async () => [storedUser]),
+    })),
+    findById: vi.fn(() => ({
+      exec: vi.fn(async () => storedUser),
+    })),
+    findByIdAndUpdate: vi.fn((_id: string, update: Record<string, string>) => ({
+      exec: vi.fn(async () => ({ ...storedUser, ...update })),
+    })),
+    findByIdAndDelete: vi.fn(() => ({
+      exec: vi.fn(async () => storedUser),
+    })),
   };
 
   beforeEach(async () => {
     registeredEmails.clear();
     userModel.exists.mockClear();
     userModel.create.mockClear();
+    userModel.find.mockClear();
+    userModel.findById.mockClear();
+    userModel.findByIdAndUpdate.mockClear();
+    userModel.findByIdAndDelete.mockClear();
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [UsersModule],
@@ -93,6 +117,91 @@ describe('User registration (e2e)', () => {
       .expect(409);
 
     expect(userModel.create).toHaveBeenCalledOnce();
+  });
+
+  it('creates users through the standard collection endpoint', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/users')
+      .send({
+        name: 'Arpit Dahal',
+        email: 'arpit@example.com',
+        password: 'Arpit@123',
+      })
+      .expect(201);
+
+    expect(response.body).toMatchObject({
+      id: 'new-user-id',
+      name: 'Arpit Dahal',
+      email: 'arpit@example.com',
+    });
+    expect(response.body).not.toHaveProperty('password');
+  });
+
+  it('lists, retrieves, updates, and deletes users', async () => {
+    const listResponse = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .expect(200);
+    expect(listResponse.body).toMatchObject([
+      { id: userId, name: 'Arpit Dahal', email: 'arpit@example.com' },
+    ]);
+
+    const getResponse = await request(app.getHttpServer())
+      .get(`/api/v1/users/${userId}`)
+      .expect(200);
+    expect(getResponse.body).toMatchObject({
+      id: userId,
+      name: 'Arpit Dahal',
+      email: 'arpit@example.com',
+    });
+
+    const updateResponse = await request(app.getHttpServer())
+      .patch(`/api/v1/users/${userId}`)
+      .send({ name: 'Updated Name' })
+      .expect(200);
+    expect(updateResponse.body).toMatchObject({
+      id: userId,
+      name: 'Updated Name',
+    });
+    expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      userId,
+      { name: 'Updated Name' },
+      { new: true, runValidators: true },
+    );
+
+    const deleteResponse = await request(app.getHttpServer())
+      .delete(`/api/v1/users/${userId}`)
+      .expect(200);
+    expect(deleteResponse.body).toEqual({ id: userId, deleted: true });
+  });
+
+  it('hashes a password when updating a user', async () => {
+    const response = await request(app.getHttpServer())
+      .patch(`/api/v1/users/${userId}`)
+      .send({ password: 'NewPassword123' })
+      .expect(200);
+
+    expect(response.body).not.toHaveProperty('password');
+    const update = userModel.findByIdAndUpdate.mock.calls[0][1];
+    expect(update.password).not.toBe('NewPassword123');
+    await expect(compare('NewPassword123', update.password)).resolves.toBe(true);
+  });
+
+  it('rejects invalid and missing user IDs', async () => {
+    await request(app.getHttpServer()).get('/api/v1/users/not-an-id').expect(400);
+
+    userModel.findById.mockImplementationOnce(() => ({
+      exec: vi.fn(async () => null),
+    }));
+    await request(app.getHttpServer())
+      .get(`/api/v1/users/${userId}`)
+      .expect(404);
+  });
+
+  it('rejects an empty update', async () => {
+    await request(app.getHttpServer())
+      .patch(`/api/v1/users/${userId}`)
+      .send({})
+      .expect(400);
   });
 
   it('rejects invalid email addresses', async () => {
