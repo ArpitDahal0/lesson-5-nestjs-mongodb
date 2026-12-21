@@ -1,0 +1,85 @@
+{
+  "info": {
+    "_postman_id": "f74bd86a-3ca4-4c09-95bd-0dc91a244a5e",
+    "name": "Lesson 5 - User Registration",
+    "description": "Manual test requests for the NestJS registration API. Run the successful request first, then the duplicate-email request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Successful registration",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arpit Dahal\",\n  \"email\": \"arpit@example.com\",\n  \"password\": \"Arpit@123\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "http://localhost:8089/api/v1/users/register",
+        "description": "Expected: 201 Created with id, name, email, createdAt, and updatedAt. The response must not contain password."
+      },
+      "response": []
+    },
+    {
+      "name": "Duplicate email",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arpit Dahal\",\n  \"email\": \"arpit@example.com\",\n  \"password\": \"Arpit@123\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "http://localhost:8089/api/v1/users/register",
+        "description": "Run after Successful registration. Expected: 409 Conflict."
+      },
+      "response": []
+    },
+    {
+      "name": "Invalid email",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arpit Dahal\",\n  \"email\": \"not-an-email\",\n  \"password\": \"Arpit@123\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "http://localhost:8089/api/v1/users/register",
+        "description": "Expected: 400 Bad Request."
+      },
+      "response": []
+    },
+    {
+      "name": "Invalid password",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arpit Dahal\",\n  \"email\": \"arpit@example.com\",\n  \"password\": \"short7\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "http://localhost:8089/api/v1/users/register",
+        "description": "Expected: 400 Bad Request because password is shorter than 8 characters."
+      },
+      "response": []
+    },
+    {
+      "name": "Missing required fields",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arpit Dahal\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "http://localhost:8089/api/v1/users/register",
+        "description": "Expected: 400 Bad Request because email and password are missing."
+      },
+      "response": []
+    }
+  ]
+}
